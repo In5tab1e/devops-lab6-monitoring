@@ -1,0 +1,26 @@
+groups:
+  - name: container-alerts
+    rules:
+      - alert: MonitoringTargetDown
+        expr: up{job=~"cadvisor|postgres"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "Источник метрик недоступен"
+          description: "Цель {{ $labels.instance }} (job={{ $labels.job }}) упала — проверьте контейнер"
+
+      - alert: PostgresDown
+        expr: postgres_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "БД приложения (app-db) не отвечает"
+          description: "postgres_exporter не может подключиться к app-db"
+
+      - alert: PostgresManyConnections
+        expr: postgres_connections > 50
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Много соединений к PostgreSQL"
+          description: "{{ $value }} активных соединений к app-db"

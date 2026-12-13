@@ -1,0 +1,65 @@
+name: Deploy & Verify Monitoring Stack
+
+on:
+  push:
+    branches: ["monitoring"]
+  workflow_dispatch:
+
+jobs:
+  validate-and-deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Validate Prometheus config (promtool)
+        run: |
+          set -euo pipefail
+          cd monitoring
+          docker run --rm \
+            -v "$PWD/prometheus/prometheus.yml":/etc/prometheus/prometheus.yml:ro \
+            -v "$PWD/prometheus/alerts":/etc/prometheus/alerts:ro \
+            prom/prometheus:v2.53.0 \
+            promtool check config /etc/prometheus/prometheus.yml
+          echo "prometheus.yml + alert rules are valid"
+
+      - name: Validate Prometheus alert rules (promtool)
+        run: |
+          set -euo pipefail
+          cd monitoring
+          for f in prometheus/alerts/*.yml; do
+            docker run --rm \
+              -v "$PWD/prometheus/alerts":/rules:ro \
+              prom/prometheus:v2.53.0 \
+              promtool check rules /rules/$(basename "$f")
+          done
+          echo "All alert rule files are valid"
+
+      - name: Validate Compose file
+        run: docker compose -f monitoring/docker-compose.monitoring.yml config -q
+
+      - name: Deploy monitoring stack
+        run: |
+          cd monitoring
+          docker compose -f docker-compose.monitoring.yml up -d --remove-orphans
+
+      - name: Verify all Prometheus targets are UP
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 10); do
+            DOWN=$(curl -sf http://localhost:9090/api/v1/targets \
+
+              | jq '[.data.activeTargets[] | select(.health != "up")] | length')
+            if [ "$DOWN" = "0" ]; then echo "All targets UP"; break; fi
+            sleep 10
+          done
+          [ "$DOWN" = "0" ] || { echo "Some targets are DOWN"; exit 1; }
+
+      - name: Verify Grafana is serving dashboards
+        run: |
+          set -euo pipefail
+          curl -sf http://localhost:3000/api/health > /dev/null
+          COUNT=$(curl -sf -u admin:GrafanaAdmin123 http://localhost:3000/api/search?type=dash-db | jq 'length')
+          echo "Grafana is healthy, ${COUNT} dashboards available"
+          [ "$COUNT" -ge 3 ] || { echo "Expected at least 3 dashboards"; exit 1; }
