@@ -46,9 +46,7 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 10); do
-            DOWN=$(curl -sf http://localhost:9090/api/v1/targets \
-
-              | jq '[.data.activeTargets[] | select(.health != "up")] | length')
+            DOWN=$(curl -sf http://localhost:9090/api/v1/targets | jq '[.data.activeTargets[] | select(.health != "up")] | length' 2>/dev/null || echo "")
             if [ "$DOWN" = "0" ]; then echo "All targets UP"; break; fi
             sleep 10
           done
