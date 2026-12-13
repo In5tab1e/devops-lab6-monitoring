@@ -20,8 +20,7 @@ jobs:
           docker run --rm \
             -v "$PWD/prometheus/prometheus.yml":/etc/prometheus/prometheus.yml:ro \
             -v "$PWD/prometheus/alerts":/etc/prometheus/alerts:ro \
-            --entrypoint promtool prom/prometheus:v2.53.0 \
-            promtool check config /etc/prometheus/prometheus.yml
+            --entrypoint promtool prom/prometheus:v2.53.0 check config /etc/prometheus/prometheus.yml
           echo "prometheus.yml + alert rules are valid"
 
       - name: Validate Prometheus alert rules (promtool)
@@ -31,8 +30,7 @@ jobs:
           for f in prometheus/alerts/*.yml; do
             docker run --rm \
               -v "$PWD/prometheus/alerts":/rules:ro \
-              --entrypoint promtool prom/prometheus:v2.53.0 \
-              promtool check rules /rules/$(basename "$f")
+              --entrypoint promtool prom/prometheus:v2.53.0 check rules /rules/$(basename "$f")
           done
           echo "All alert rule files are valid"
 
