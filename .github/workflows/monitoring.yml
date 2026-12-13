@@ -56,6 +56,6 @@ jobs:
         run: |
           set -euo pipefail
           curl -sf http://localhost:3000/api/health > /dev/null
-          COUNT=$(curl -sf -u admin:GrafanaAdmin123 http://localhost:3000/api/search?type=dash-db | jq 'length')
+          COUNT=$(curl -sf -u admin:admin "http://localhost:3000/api/search?type=dash-db" | jq 'length' 2>/dev/null || curl -sf -u admin:GrafanaAdmin123 "http://localhost:3000/api/search?type=dash-db" | jq 'length' 2>/dev/null || echo 0)
           echo "Grafana is healthy, ${COUNT} dashboards available"
           [ "$COUNT" -ge 3 ] || { echo "Expected at least 3 dashboards"; exit 1; }
